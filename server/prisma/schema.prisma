@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id             String   @id @default(cuid())
+  nombre         String
+  apellido       String
+  email          String   @unique
+  telefono       String
+  dni            String
+  cuit           String?
+  password       String
+  rol            String   @default("conductor") // conductor | operador
+  provincia      String
+  localidad      String
+  direccion      String?
+  fotoUrl        String?
+  disponible     Boolean  @default(true)
+  calificacion   Float    @default(5)
+  creadoEn       DateTime @default(now())
+
+  vehiculos      Vehiculo[]
+  documentos     Documento[]
+  viajes         Viaje[]
+  notificaciones Notificacion[]
+}
+
+model Vehiculo {
+  id             String   @id @default(cuid())
+  patente        String   @unique
+  marca          String
+  modelo         String
+  anio           Int
+  tipo           String // Chasis, Semirremolque, Balancin, Furgon, Utilitario, Portacontenedor
+  carroceria     String? // Furgon seco, Termico, Sider, Playo, Tolva, Tanque
+  capacidadKg    Int
+  capacidadM3    Float?
+  polizaNumero   String?
+  polizaCompania String?
+  polizaVence    DateTime?
+  rtoVence       DateTime? // Revision Tecnica Obligatoria
+  senasa         Boolean  @default(false)
+  activo         Boolean  @default(true)
+  fotoUrl        String?
+  creadoEn       DateTime @default(now())
+
+  conductor      Usuario  @relation(fields: [conductorId], references: [id], onDelete: Cascade)
+  conductorId    String
+  viajes         Viaje[]
+}
+
+model Documento {
+  id           String    @id @default(cuid())
+  tipo         String // Licencia Nacional de Conducir, LiNTI, CNRT, Cedula Verde, Cedula Azul, Poliza, RTO, Carga Peligrosa
+  numero       String
+  categoria    String? // E1, E2, C1, C2, D
+  emitidoEn    DateTime?
+  venceEn      DateTime
+  archivoUrl   String?
+  observacion  String?
+  creadoEn     DateTime  @default(now())
+
+  conductor    Usuario   @relation(fields: [conductorId], references: [id], onDelete: Cascade)
+  conductorId  String
+}
+
+model Viaje {
+  id               String    @id @default(cuid())
+  codigo           String    @unique
+  estado           String    @default("ofrecido") // ofrecido, aceptado, rechazado, en_curso, en_transito, entregado, cancelado
+
+  clienteNombre    String
+  clienteCuit      String?
+  clienteTelefono  String?
+
+  origenDireccion  String
+  origenLocalidad  String
+  origenProvincia  String
+  origenLat        Float
+  origenLng        Float
+
+  destinoDireccion String
+  destinoLocalidad String
+  destinoProvincia String
+  destinoLat       Float
+  destinoLng       Float
+
+  retiroDesde      DateTime
+  entregaHasta     DateTime
+  tipoCarga        String
+  pesoKg           Int
+  volumenM3        Float?
+  distanciaKm      Int
+  tarifa           Int // ARS
+  peaje            Int       @default(0)
+  requiereFrio     Boolean   @default(false)
+  observaciones    String?
+  motivoRechazo    String?
+
+  receptorNombre   String?
+  receptorDni      String?
+  firmaBase64      String?
+  remitoUrl        String?
+  entregadoEn      DateTime?
+
+  creadoEn         DateTime  @default(now())
+
+  conductor        Usuario?  @relation(fields: [conductorId], references: [id])
+  conductorId      String?
+  vehiculo         Vehiculo? @relation(fields: [vehiculoId], references: [id])
+  vehiculoId       String?
+
+  eventos          EventoViaje[]
+  posiciones       Posicion[]
+}
+
+model EventoViaje {
+  id        String   @id @default(cuid())
+  estado    String
+  nota      String?
+  lat       Float?
+  lng       Float?
+  creadoEn  DateTime @default(now())
+
+  viaje     Viaje    @relation(fields: [viajeId], references: [id], onDelete: Cascade)
+  viajeId   String
+}
+
+model Posicion {
+  id        String   @id @default(cuid())
+  lat       Float
+  lng       Float
+  velocidad Float?
+  creadoEn  DateTime @default(now())
+
+  viaje     Viaje    @relation(fields: [viajeId], references: [id], onDelete: Cascade)
+  viajeId   String
+}
+
+model Notificacion {
+  id        String   @id @default(cuid())
+  titulo    String
+  cuerpo    String
+  tipo      String   @default("info") // info, viaje, documento, pago
+  leida     Boolean  @default(false)
+  viajeId   String?
+  creadoEn  DateTime @default(now())
+
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  usuarioId String
+}
